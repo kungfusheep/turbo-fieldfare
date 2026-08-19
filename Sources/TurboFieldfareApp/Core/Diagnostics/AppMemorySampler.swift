@@ -1,5 +1,5 @@
-import Darwin
-import Darwin.Mach
+@preconcurrency import Darwin
+@preconcurrency import Darwin.Mach
 import Foundation
 
 public final class AppMemorySampler: @unchecked Sendable {

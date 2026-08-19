@@ -99,6 +99,29 @@ public final class MetalContext: @unchecked Sendable {
                                  subdirectory: subdirectory)
     }
 
+    /// MSL 4.0 first, then 3.2. The MPP prefill path requires MSL 4.0 tensor
+    /// operations; toolchains older than Metal 4 reject `-std=metal4.0`, and
+    /// there the tensor kernels compile away behind `__HAVE_TENSOR__` while the
+    /// runtime falls back to its tiled paths.
+    private static let candidateLanguageVersions: [MTLLanguageVersion] = [
+        MTLLanguageVersion(rawValue: UInt(4 << 16)),
+        .version3_2,
+    ].compactMap { $0 }
+
+    private static func makeLibrary(device: MTLDevice, source: String) throws -> MTLLibrary {
+        var lastError: Error?
+        for version in candidateLanguageVersions {
+            let opts = MTLCompileOptions()
+            opts.languageVersion = version
+            do {
+                return try device.makeLibrary(source: source, options: opts)
+            } catch {
+                lastError = error
+            }
+        }
+        throw MetalError.libraryCompileFailed("\(lastError.map { "\($0)" } ?? "unknown")")
+    }
+
     private static func compileShaderLibrary(device: MTLDevice) throws -> MTLLibrary {
         var combined = ""
         for name in shaderModules {
@@ -108,14 +131,7 @@ public final class MetalContext: @unchecked Sendable {
             let src = try String(contentsOf: url, encoding: .utf8)
             combined += "\n// ==== \(name).metal ====\n" + src + "\n"
         }
-        do {
-            let opts = MTLCompileOptions()
-            // The MPP prefill path requires MSL 4.0 tensor operations.
-            opts.languageVersion = .version4_0
-            return try device.makeLibrary(source: combined, options: opts)
-        } catch {
-            throw MetalError.libraryCompileFailed("\(error)")
-        }
+        return try makeLibrary(device: device, source: combined)
     }
 
     /// Compile a shader module separately from the shared runtime library.
@@ -124,13 +140,7 @@ public final class MetalContext: @unchecked Sendable {
             throw MetalError.missingShaderResource(module)
         }
         let src = try String(contentsOf: url, encoding: .utf8)
-        let opts = MTLCompileOptions()
-        opts.languageVersion = .version4_0
-        do {
-            return try device.makeLibrary(source: src, options: opts)
-        } catch {
-            throw MetalError.libraryCompileFailed("\(error)")
-        }
+        return try makeLibrary(device: device, source: src)
     }
 
     public func pipeline(_ name: String) throws -> MTLComputePipelineState {

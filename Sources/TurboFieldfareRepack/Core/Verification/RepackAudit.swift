@@ -1,6 +1,6 @@
 import Foundation
-import Darwin
-import Darwin.Mach
+@preconcurrency import Darwin
+@preconcurrency import Darwin.Mach
 
 /// Counters tracked during a repack run. Emitted to JSON via the
 /// `--copy-audit` flag.

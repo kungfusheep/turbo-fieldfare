@@ -4,8 +4,8 @@ import PackageDescription
 let package = Package(
     name: "TurboFieldfare",
     platforms: [
-        .macOS(.v26),
-        .iOS(.v26),
+        .macOS(.v15),
+        .iOS(.v18),
     ],
     products: [
         .library(name: "TurboFieldfare", targets: ["TurboFieldfare"]),
@@ -60,7 +60,7 @@ let package = Package(
         ),
         .target(
             name: "TurboFieldfareMacPresentation",
-            dependencies: ["TurboFieldfareAppCore"],
+            dependencies: ["TurboFieldfareAppCore", "TurboFieldfareDecodeProtocol"],
             path: "Sources/TurboFieldfareApp/MacPresentation"
         ),
         .target(

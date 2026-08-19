@@ -4,6 +4,12 @@ import Metal
 @testable import TurboFieldfare
 import TurboFieldfareValidationSupport
 
+/// .apple10 by raw value: SDKs older than Metal 4 do not declare the case, and
+/// supportsFamily reports false there, matching hosted CI without an Apple10 GPU.
+private func supportsAppleGPUFamily10(_ device: MTLDevice) -> Bool {
+    MTLGPUFamily(rawValue: 1010).map { device.supportsFamily($0) } == true
+}
+
 @Suite struct PrefillAttentionTests {
     private struct Fixture {
         var q: [Float]
@@ -141,7 +147,7 @@ import TurboFieldfareValidationSupport
         let context = try MetalContext()
         // Hosted CI has no Apple10 GPU, so it returns without dispatching this
         // kernel. Run this suite on Apple10 before changing the TensorOps path.
-        guard context.device.supportsFamily(.apple10) else { return }
+        guard supportsAppleGPUFamily10(context.device) else { return }
         let fixture = Self.makeFixture(start: visibleKeys - 1,
                                        chunk: 1,
                                        window: 0,
@@ -185,7 +191,7 @@ import TurboFieldfareValidationSupport
                 "preferred TensorOps maxAbs=\(maxAbs) rel=\(rel)")
         #expect(rel <= 2e-2,
                 "preferred TensorOps rel=\(rel) maxAbs=\(maxAbs)")
-        if !context.device.supportsFamily(.apple10) {
+        if !supportsAppleGPUFamily10(context.device) {
             let baseline = try Self.runKernel(fixture, path: .causalTiled)
             #expect(preferred == baseline)
         }
