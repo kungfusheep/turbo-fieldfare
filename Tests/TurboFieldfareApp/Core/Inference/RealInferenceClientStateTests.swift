@@ -1,7 +1,35 @@
 import Foundation
 import Testing
 import TurboFieldfare
+import TurboFieldfareDecodeProtocol
 @testable import TurboFieldfareAppCore
+
+@Suite struct ConversationMessageTests {
+    @Test func newTurnFollowsPriorTurnsInOrder() {
+        let messages = RealInferenceSession.chatMessages(
+            history: [
+                ChatTurn(role: .user, content: "first question"),
+                ChatTurn(role: .assistant, content: "first answer"),
+            ],
+            prompt: "follow up")
+
+        #expect(messages.count == 3)
+        #expect(messages[0].role == .user)
+        #expect(messages[0].content == "first question")
+        #expect(messages[1].role == .assistant)
+        #expect(messages[1].content == "first answer")
+        #expect(messages[2].role == .user)
+        #expect(messages[2].content == "follow up")
+    }
+
+    @Test func emptyHistoryYieldsSingleUserTurn() {
+        let messages = RealInferenceSession.chatMessages(history: [], prompt: "hello")
+
+        #expect(messages.count == 1)
+        #expect(messages[0].role == .user)
+        #expect(messages[0].content == "hello")
+    }
+}
 
 /// Model-free state coverage for the real client: load failure surfaces
 /// before any network or Metal work, idle cancel is a no-op, and a bad

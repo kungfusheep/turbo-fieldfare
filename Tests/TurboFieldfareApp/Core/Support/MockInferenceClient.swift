@@ -10,6 +10,12 @@ final class MockInferenceClient: AppInferenceClient, @unchecked Sendable {
     var prefillSteps: Int = 3
 
     private let lock = NSLock()
+    /// Requests seen so far, so tests can assert what the model actually sent.
+    private var received: [AppGenerationRequest] = []
+    var receivedRequests: [AppGenerationRequest] {
+        lock.lock(); defer { lock.unlock() }
+        return received
+    }
     private var activeTask: Task<Void, Never>?
     private var activeGenerationID: UUID?
     private let memorySampler: AppMemorySampler
@@ -26,6 +32,9 @@ final class MockInferenceClient: AppInferenceClient, @unchecked Sendable {
 
     func generate(_ request: AppGenerationRequest) -> AsyncThrowingStream<AppInferenceEvent, Error> {
         AsyncThrowingStream { continuation in
+            lock.lock()
+            received.append(request)
+            lock.unlock()
             do {
                 try request.validate()
             } catch {

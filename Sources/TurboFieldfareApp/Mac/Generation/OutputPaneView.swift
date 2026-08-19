@@ -1,5 +1,6 @@
 import AppKit
 import TurboFieldfareAppCore
+import TurboFieldfareDecodeProtocol
 import TurboFieldfareMacPresentation
 import SwiftUI
 
@@ -65,7 +66,9 @@ struct OutputPaneView: View {
             mailbox: model.generationTranscriptMailbox,
             isTerminal: !model.isRunning,
             showsPrefillPlaceholder: model.isRunning
-                && model.outputResponsePlainText.isEmpty)
+                && model.outputResponsePlainText.isEmpty,
+            textScale: model.textSize.scale,
+            history: model.conversation)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) {
                 if !model.isRunning && !model.outputResponsePlainText.isEmpty {
@@ -84,7 +87,7 @@ struct OutputPaneView: View {
             Image(systemName: responseCopyFeedbackID == nil
                   ? "doc.on.doc"
                   : "checkmark.circle.fill")
-                .font(.callout.weight(.medium))
+                .appFont(.callout) { $0.weight(.medium) }
                 .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(responseCopyFeedbackID == nil
                                  ? Color.secondary
@@ -110,24 +113,24 @@ struct OutputPaneView: View {
         VStack(spacing: 8) {
             if !needsModelLoad {
                 Text("Choose a predefined example or write your own prompt.")
-                    .font(.headline)
+                    .appFont(.headline)
                 Text("Describe the goal, relevant context, and any constraints.")
-                    .font(.callout)
+                    .appFont(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
             if isLoadingModel {
                 LoadingModelText()
-                    .font(.callout)
+                    .appFont(.callout)
                     .foregroundStyle(.tertiary)
             } else if let placeholderHint {
                 Text(placeholderHint)
-                    .font(.callout)
+                    .appFont(.callout)
                     .foregroundStyle(.tertiary)
             }
             if let detail = model.presentation.detail {
                 Text(detail)
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(model.presentation.severity == .error ? .red : .secondary)
                     .multilineTextAlignment(.center)
             }
@@ -187,7 +190,7 @@ private struct EmptyPlaceholderIcon: View {
 
     var body: some View {
         Image(systemName: systemName)
-            .font(.title2)
+            .appFont(.title2)
             .foregroundStyle(.quaternary)
             .accessibilityHidden(true)
     }
@@ -261,6 +264,8 @@ private struct IncrementalTranscriptView: NSViewRepresentable {
     var mailbox: GenerationTranscriptMailbox?
     var isTerminal: Bool
     var showsPrefillPlaceholder: Bool
+    var textScale: Double = 1.0
+    var history: [ChatTurn] = []
 
     @MainActor
     final class Coordinator: NSObject {
@@ -268,6 +273,7 @@ private struct IncrementalTranscriptView: NSViewRepresentable {
         weak var textView: NSTextView?
         var mailbox: GenerationTranscriptMailbox?
         var prompt = ""
+        var history: [ChatTurn] = []
         var isTerminal = false
         var showsPrefillPlaceholder = false
         var timer: Timer?
@@ -291,10 +297,12 @@ private struct IncrementalTranscriptView: NSViewRepresentable {
             output: String,
             mailbox: GenerationTranscriptMailbox?,
             isTerminal: Bool,
-            showsPrefillPlaceholder: Bool
+            showsPrefillPlaceholder: Bool,
+            history: [ChatTurn]
         ) {
             self.mailbox = mailbox
             self.prompt = prompt
+            self.history = history
             self.isTerminal = isTerminal
             self.showsPrefillPlaceholder = showsPrefillPlaceholder
             let response = mailbox?.drain().completeText ?? output
@@ -302,7 +310,8 @@ private struct IncrementalTranscriptView: NSViewRepresentable {
                 prompt: prompt,
                 response: response,
                 isTerminal: isTerminal,
-                showsPrefillPlaceholder: showsPrefillPlaceholder)
+                showsPrefillPlaceholder: showsPrefillPlaceholder,
+                history: history)
         }
 
         @objc private func drainMailbox() {
@@ -315,7 +324,8 @@ private struct IncrementalTranscriptView: NSViewRepresentable {
             apply(prompt: prompt,
                   response: snapshot.completeText,
                   isTerminal: isTerminal,
-                  showsPrefillPlaceholder: showsPrefillPlaceholder)
+                  showsPrefillPlaceholder: showsPrefillPlaceholder,
+                  history: history)
         }
 
         @objc private func animatePrefillPlaceholderIfNeeded() {
@@ -375,7 +385,8 @@ private struct IncrementalTranscriptView: NSViewRepresentable {
             prompt: String,
             response: String,
             isTerminal: Bool,
-            showsPrefillPlaceholder: Bool
+            showsPrefillPlaceholder: Bool,
+            history: [ChatTurn]
         ) {
             guard let scrollView, let textView, let storage = textView.textStorage else { return }
             let wasAtBottom = isAtBottom(scrollView)
@@ -387,7 +398,8 @@ private struct IncrementalTranscriptView: NSViewRepresentable {
                 prompt: prompt,
                 response: response,
                 isTerminal: isTerminal,
-                showsPrefillPlaceholder: showsPrefillPlaceholder)
+                showsPrefillPlaceholder: showsPrefillPlaceholder,
+                history: history)
             storage.endEditing()
             updatePrefillAnimationTimer()
 
@@ -447,12 +459,14 @@ private struct IncrementalTranscriptView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? NSTextView else { return }
         context.coordinator.attach(scrollView: scrollView, textView: textView)
+        context.coordinator.documentController.setScale(textScale)
         context.coordinator.synchronize(
             prompt: prompt,
             output: output,
             mailbox: mailbox,
             isTerminal: isTerminal,
-            showsPrefillPlaceholder: showsPrefillPlaceholder)
+            showsPrefillPlaceholder: showsPrefillPlaceholder,
+            history: history)
     }
 
     static func dismantleNSView(_ nsView: NSScrollView, coordinator: Coordinator) {
@@ -481,10 +495,10 @@ private struct TranscriptPreview: View {
 #Preview("Empty") {
     VStack(spacing: 8) {
         Image(systemName: "cube.transparent")
-            .font(.title2)
+            .appFont(.title2)
             .foregroundStyle(.quaternary)
         Text("Choose a predefined example or write your own prompt.")
-            .font(.headline)
+            .appFont(.headline)
         Text("Describe the goal, relevant context, and any constraints.")
             .foregroundStyle(.secondary)
     }

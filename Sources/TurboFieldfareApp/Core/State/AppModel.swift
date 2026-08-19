@@ -1,5 +1,6 @@
 import Foundation
 import TurboFieldfareRepackCore
+import TurboFieldfareDecodeProtocol
 import Observation
 
 @MainActor
@@ -14,6 +15,9 @@ public final class AppModel {
     public var promptText: String = ""
     public private(set) var outputPromptText: String = ""
     public var outputText: String = ""
+    /// Completed exchanges in the current conversation, oldest first. The turn
+    /// being generated is held in `outputPromptText`/`outputText` until it lands.
+    public private(set) var conversation: [ChatTurn] = []
     public var runState: RunState = .idle
     public var runtimeOptions = AppRuntimeOptions()
     public var maxNewTokensOverride: Int?
@@ -23,9 +27,10 @@ public final class AppModel {
     public var topK: Int = 64
     public var topPEnabled: Bool = true
     public var topP: Double = 0.95
-    public private(set) var newlineShortcut: AppNewlineShortcut = .return
+    public private(set) var newlineShortcut: AppNewlineShortcut = .shiftReturn
     public private(set) var showPromptExamples: Bool = true
-    public private(set) var sentPromptBehavior: AppSentPromptBehavior = .keep
+    public private(set) var sentPromptBehavior: AppSentPromptBehavior = .clear
+    public private(set) var textSize: AppTextSize = .maximum
     public var diagnostics: AppDiagnostics?
     public var error: AppInferenceError?
     public var installState: AppModelInstallState = .idle
@@ -56,6 +61,7 @@ public final class AppModel {
     private var pendingExplicitLoadRuntimeKey: AppLoadedRuntimeKey?
     private var activeRunRuntimeKey: AppLoadedRuntimeKey?
     private var hasHandledTerminalEvent = false
+    private var lastRunSucceeded = false
     private let memorySampler: AppMemorySampler
     private let settingsPersistenceEnabled: Bool
     private let installETAClock: SuspendingClock
@@ -341,6 +347,12 @@ public final class AppModel {
     public func setSentPromptBehavior(_ behavior: AppSentPromptBehavior) {
         guard sentPromptBehavior != behavior else { return }
         sentPromptBehavior = behavior
+        persistSettings()
+    }
+
+    public func setTextSize(_ size: AppTextSize) {
+        guard textSize != size else { return }
+        textSize = size
         persistSettings()
     }
 
@@ -638,6 +650,7 @@ public final class AppModel {
         newlineShortcut = settings.newlineShortcut
         showPromptExamples = settings.showPromptExamples
         sentPromptBehavior = settings.sentPromptBehavior
+        textSize = settings.textSize
     }
 
     private func persistSettings() {
@@ -653,7 +666,8 @@ public final class AppModel {
             prefillEnabled: runtimeOptions.prefillEnabled,
             newlineShortcut: newlineShortcut,
             showPromptExamples: showPromptExamples,
-            sentPromptBehavior: sentPromptBehavior)
+            sentPromptBehavior: sentPromptBehavior,
+            textSize: textSize)
         let modelDirectory = URL(fileURLWithPath: modelPathText, isDirectory: true)
         try? MacAppSettingsFileStore.save(
             settings,
@@ -709,8 +723,12 @@ public final class AppModel {
         }
     }
 
+    /// Clear the transcript and start a fresh conversation. Prior turns go with
+    /// it, so what the model remembers always matches what is on screen.
     public func clearOutput() {
         guard !isRunning else { return }
+        conversation = []
+        lastRunSucceeded = false
         outputPromptText = ""
         outputText = ""
         generationTranscriptMailbox?.reset()
@@ -718,8 +736,12 @@ public final class AppModel {
         error = nil
     }
 
+    /// True once the conversation carries context beyond the visible exchange.
+    public var hasConversationHistory: Bool { !conversation.isEmpty }
+
     public func run() {
         guard canRun else { return }
+        commitPreviousExchange()
         let request: AppGenerationRequest
         do {
             request = try makeRequest()
@@ -780,6 +802,7 @@ public final class AppModel {
         let request = AppGenerationRequest(
             modelDirectory: URL(fileURLWithPath: modelPathText),
             prompt: promptText,
+            history: conversation,
             maxNewTokens: maxNewTokensOverride ?? maxContextTokens,
             maxContextTokens: maxContextTokens,
             temperature: Float(temperature),
@@ -825,7 +848,20 @@ public final class AppModel {
         hasHandledTerminalEvent = true
         materializeServiceTranscript()
         self.diagnostics = diagnostics
+        lastRunSucceeded = true
         finishTerminalRun()
+    }
+
+    /// Move the previous exchange into the conversation. Deferred until the next
+    /// run starts: until then that exchange is still the live pair on screen, and
+    /// recording it earlier would draw it twice.
+    private func commitPreviousExchange() {
+        guard lastRunSucceeded else { return }
+        lastRunSucceeded = false
+        let answer = outputResponsePlainText
+        guard !outputPromptText.isEmpty, !answer.isEmpty else { return }
+        conversation.append(ChatTurn(role: .user, content: outputPromptText))
+        conversation.append(ChatTurn(role: .assistant, content: answer))
     }
 
     private func finishCancelled(_ diagnostics: AppDiagnostics) {

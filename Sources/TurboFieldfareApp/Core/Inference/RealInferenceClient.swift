@@ -1,6 +1,7 @@
 import Foundation
 import Metal
 import TurboFieldfare
+import TurboFieldfareDecodeProtocol
 import Synchronization
 
 final class GenerationTaskRegistry: Sendable {
@@ -252,6 +253,48 @@ actor RealInferenceSession {
         min(requested, max(0, maxContext - promptTokenCount))
     }
 
+    /// Chat messages for a request: prior turns oldest-first, then the new user turn.
+    static func chatMessages(
+        history: [ChatTurn],
+        prompt: String
+    ) -> [GFTokenizer.Message] {
+        var messages = history.map { turn in
+            GFTokenizer.Message(
+                role: turn.role == .user ? .user : .assistant,
+                content: turn.content)
+        }
+        messages.append(GFTokenizer.Message(role: .user, content: prompt))
+        return messages
+    }
+
+    /// Encode the conversation, dropping whole oldest exchanges while it does not
+    /// fit. The newest user turn is never dropped; if it alone overflows, that is
+    /// a real context overflow and the caller sees it.
+    static func encodePrompt(
+        request: AppGenerationRequest,
+        tokenizer: GFTokenizer,
+        maxContext: Int
+    ) throws -> [Int32] {
+        var history = request.history
+        while true {
+            let rendered = try tokenizer.applyChatTemplate(
+                chatMessages(history: history, prompt: request.prompt))
+            let ids = tokenizer.encode(rendered, addBOS: false)
+            if ids.count < maxContext { return ids }
+            guard !history.isEmpty else {
+                throw AppInferenceError.contextOverflow(
+                    prompt: ids.count,
+                    maxNew: request.maxNewTokens,
+                    maxContext: maxContext)
+            }
+            // Drop the oldest exchange: its user turn plus any assistant reply.
+            history.removeFirst()
+            while let first = history.first, first.role == .assistant {
+                history.removeFirst()
+            }
+        }
+    }
+
     func unload() {
         runner = nil
         scratch = nil
@@ -283,16 +326,11 @@ actor RealInferenceSession {
                 throw AppInferenceError.modelLoadFailed("session lost its loaded state")
             }
 
-            let renderedPrompt = try tokenizer.applyChatTemplate([
-                GFTokenizer.Message(role: .user, content: request.prompt)
-            ])
-            let promptIds = tokenizer.encode(renderedPrompt, addBOS: false)
+            let promptIds = try Self.encodePrompt(
+                request: request,
+                tokenizer: tokenizer,
+                maxContext: runner.maxContext)
             progress.promptTokenCount = promptIds.count
-            guard promptIds.count < runner.maxContext else {
-                throw AppInferenceError.contextOverflow(prompt: promptIds.count,
-                                                        maxNew: request.maxNewTokens,
-                                                        maxContext: runner.maxContext)
-            }
             memorySampler.resetPeak()
             _ = memorySampler.sample()
             let config = Self.generationConfig(

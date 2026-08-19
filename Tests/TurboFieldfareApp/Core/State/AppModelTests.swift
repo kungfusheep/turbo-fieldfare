@@ -170,6 +170,7 @@ import Testing
     @Test func runSnapshotsPromptIntoOutputTranscript() async throws {
         let client = MockInferenceClient(response: "answer", tokenDelayNanos: 1)
         let model = readyModel(client: client)
+        model.setSentPromptBehavior(.keep)
         model.promptText = "original prompt"
         model.maxNewTokensOverride = 1
         model.run()
@@ -212,6 +213,101 @@ import Testing
         #expect(model.promptText == "next draft")
         #expect(model.outputConversationPlainText.hasPrefix(
             "You:\noriginal prompt\n\nAnswer:\n"))
+    }
+
+    @MainActor
+    @Test func secondTurnCarriesTheFirstExchangeAsHistory() async throws {
+        let client = MockInferenceClient(response: "first answer", tokenDelayNanos: 1)
+        let model = readyModel(client: client)
+
+        model.promptText = "first question"
+        model.run()
+        await waitForIdle(model)
+
+        // The finished exchange is still the live pair on screen, so it is not
+        // history yet. It becomes history when the next turn starts.
+        #expect(model.conversation.isEmpty)
+
+        client.response = "second answer"
+        model.promptText = "second question"
+        model.run()
+        await waitForIdle(model)
+
+        #expect(model.conversation.count == 2)
+        #expect(model.conversation[0].role == .user)
+        #expect(model.conversation[0].content == "first question")
+        #expect(model.conversation[1].role == .assistant)
+        // The mock echoes the prompt back after its canned response.
+        #expect(model.conversation[1].content.hasPrefix("first answer"))
+
+        let requests = client.receivedRequests
+        #expect(requests.count == 2)
+        // The first turn goes out with no history; the second carries the first.
+        #expect(requests[0].history.isEmpty)
+        #expect(requests[1].history.count == 2)
+        #expect(requests[1].history[0].content == "first question")
+        #expect(requests[1].history[1].content.hasPrefix("first answer"))
+        #expect(requests[1].prompt == "second question")
+    }
+
+    @MainActor
+    @Test func finishedExchangeIsNeverBothHistoryAndLivePair() async throws {
+        let client = MockInferenceClient(response: "answer", tokenDelayNanos: 1)
+        let model = readyModel(client: client)
+
+        model.promptText = "question one"
+        model.run()
+        await waitForIdle(model)
+        model.promptText = "question two"
+        model.run()
+        await waitForIdle(model)
+
+        // The visible transcript is history plus the live pair. The live pair
+        // must not also appear in history, or it renders twice.
+        #expect(model.outputPromptText == "question two")
+        #expect(!model.conversation.contains { $0.content == "question two" })
+        #expect(model.conversation.filter { $0.content == "question one" }.count == 1)
+    }
+
+    @MainActor
+    @Test func clearingOutputAlsoEndsTheConversation() async throws {
+        let client = MockInferenceClient(response: "answer", tokenDelayNanos: 1)
+        let model = readyModel(client: client)
+        model.promptText = "question"
+        model.run()
+        await waitForIdle(model)
+        model.promptText = "second question"
+        model.run()
+        await waitForIdle(model)
+        #expect(!model.conversation.isEmpty)
+
+        model.clearOutput()
+
+        #expect(model.conversation.isEmpty)
+        #expect(!model.hasConversationHistory)
+        #expect(!model.hasOutputTranscript)
+
+        client.response = "fresh answer"
+        model.promptText = "fresh question"
+        model.run()
+        await waitForIdle(model)
+
+        #expect(client.receivedRequests.last?.history.isEmpty == true)
+    }
+
+    @MainActor
+    @Test func cancelledTurnIsNotRememberedAsHistory() async throws {
+        let client = MockInferenceClient(response: "answer", tokenDelayNanos: 200_000_000)
+        let model = readyModel(client: client)
+        model.promptText = "question"
+        model.run()
+        // Let the stream start so the cancel lands mid-generation, not after it.
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(model.isRunning)
+        model.cancel()
+        await waitForIdle(model)
+
+        #expect(model.conversation.isEmpty)
     }
 
     @MainActor

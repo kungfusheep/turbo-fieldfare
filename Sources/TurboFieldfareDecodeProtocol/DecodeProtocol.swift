@@ -42,8 +42,26 @@ public struct DecodeLoadRequest: Codable, Sendable {
     }
 }
 
+/// One completed exchange in an ongoing conversation. `prompt` on the request
+/// carries the new user turn; `history` carries everything before it.
+public struct ChatTurn: Codable, Sendable, Equatable {
+    public enum Role: String, Codable, Sendable {
+        case user
+        case assistant
+    }
+
+    public var role: Role
+    public var content: String
+
+    public init(role: Role, content: String) {
+        self.role = role
+        self.content = content
+    }
+}
+
 public struct DecodeGenerationRequest: Codable, Sendable {
     public var prompt: String
+    public var history: [ChatTurn]
     public var maxNewTokens: Int
     public var maxContextTokens: Int
     public var temperature: Float
@@ -51,11 +69,13 @@ public struct DecodeGenerationRequest: Codable, Sendable {
     public var runtimeOptions: DecodeRuntimeOptions
     public var generationID: UUID
 
-    public init(prompt: String, maxNewTokens: Int, maxContextTokens: Int,
+    public init(prompt: String, history: [ChatTurn] = [],
+                maxNewTokens: Int, maxContextTokens: Int,
                 temperature: Float, repetitionPenalty: Float = 1,
                 runtimeOptions: DecodeRuntimeOptions = DecodeRuntimeOptions(),
                 generationID: UUID = UUID()) {
         self.prompt = prompt
+        self.history = history
         self.maxNewTokens = maxNewTokens
         self.maxContextTokens = maxContextTokens
         self.temperature = temperature
