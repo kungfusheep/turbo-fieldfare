@@ -36,14 +36,14 @@ struct ModelInstallView: View {
     private var identity: some View {
         VStack(spacing: 10) {
             Image(systemName: "externaldrive.badge.plus")
-                .font(.system(.largeTitle, design: .rounded))
+                .appFont(.largeTitle, design: .rounded)
                 .foregroundStyle(TurboFieldfareMacTheme.accentColor)
                 .accessibilityHidden(true)
             Text("Model required")
-                .font(.title.bold())
+                .appFont(.title) { $0.bold() }
                 .accessibilityHeading(.h1)
             Text("TurboFieldfare needs \(model.installDescriptor.displayName) before it can generate text.")
-                .font(.body)
+                .appFont(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -73,7 +73,7 @@ struct ModelInstallView: View {
                 }
             }
             Text(model.modelPathText)
-                .font(.caption.monospaced())
+                .appFont(.caption) { $0.monospaced() }
                 .foregroundStyle(.tertiary)
                 .lineLimit(2)
                 .truncationMode(.middle)
@@ -119,24 +119,24 @@ struct ModelInstallView: View {
                         Spacer()
                         Text(MetricFormat.percent(fraction * 100))
                     }
-                    .font(.caption.monospacedDigit())
+                    .appFont(.caption) { $0.monospacedDigit() }
                     .foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 16) {
                         if let reused = model.installReusedBytes, reused > 0 {
                             Text("Reused \(MetricFormat.storage(reused)) from the saved download")
-                                .font(.caption)
+                                .appFont(.caption)
                         }
                         Spacer(minLength: 16)
                         if let eta = model.installETAText {
                             Text(eta)
-                                .font(.caption.monospacedDigit())
+                                .appFont(.caption) { $0.monospacedDigit() }
                         }
                     }
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
                 } else {
                     Text(model.presentation.label)
-                        .font(.callout)
+                        .appFont(.callout)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -146,12 +146,12 @@ struct ModelInstallView: View {
                 .foregroundStyle(.secondary)
         } else if case .failed(let message) = model.installState {
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(.callout)
+                .appFont(.callout)
                 .foregroundStyle(.red)
                 .multilineTextAlignment(.center)
         } else if case .recoverable(let message) = model.installState {
             Label(message, systemImage: "exclamationmark.triangle")
-                .font(.callout)
+                .appFont(.callout)
                 .foregroundStyle(.orange)
                 .multilineTextAlignment(.center)
         }

@@ -1,6 +1,7 @@
 import AppKit
 import TurboFieldfareAppCore
 import SwiftUI
+import TurboFieldfareMacPresentation
 
 struct InspectorView: View {
     @Bindable var model: AppModel
@@ -23,7 +24,7 @@ struct InspectorView: View {
             LabeledContent("Path") {
                 HStack(spacing: 6) {
                     Text(model.modelPathText)
-                        .font(.caption)
+                        .appFont(.caption)
                         .truncationMode(.middle)
                         .lineLimit(1)
                         .foregroundStyle(.secondary)
@@ -44,24 +45,24 @@ struct InspectorView: View {
             }
             LabeledContent("State") {
                 Text(model.presentation.label)
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.secondary)
             }
             if model.requiresModelInstallation {
                 LabeledContent("Download") {
                     Text(MetricFormat.storage(model.installDescriptor.approximateDownloadBytes))
-                        .font(.caption.monospacedDigit())
+                        .appFont(.caption) { $0.monospacedDigit() }
                         .foregroundStyle(.secondary)
                 }
                 LabeledContent("Installed size") {
                     Text(MetricFormat.storage(model.installDescriptor.installedBytes))
-                        .font(.caption.monospacedDigit())
+                        .appFont(.caption) { $0.monospacedDigit() }
                         .foregroundStyle(.secondary)
                 }
                 if let requirement = model.installRequirement {
                     LabeledContent("Available") {
                         Text(MetricFormat.storage(requirement.availableBytes))
-                            .font(.caption.monospacedDigit())
+                            .appFont(.caption) { $0.monospacedDigit() }
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -93,7 +94,7 @@ struct InspectorView: View {
                 .fixedSize()
             }
             Text("More slots can improve decode speed by keeping more experts in memory, but they also use more RAM. Changes are compared with 4K context and 16 slots and apply after reloading the model.")
-                .font(.caption)
+                .appFont(.caption)
                 .foregroundStyle(.secondary)
         }
         .disabled(model.isRunning || model.loadState.isLoading)
@@ -110,7 +111,7 @@ struct InspectorView: View {
                 }
             }
             Text("0 uses deterministic greedy decoding. Higher values make sampling more varied.")
-                .font(.caption)
+                .appFont(.caption)
                 .foregroundStyle(.secondary)
             Toggle("Top-K", isOn: $model.topKEnabled)
                 .toggleStyle(.switch)
@@ -153,11 +154,11 @@ struct InspectorView: View {
                 .labelsHidden()
             }
             Text("RDADVISE is experimental. It may speed up short decodes but slow down long decodes.")
-                .font(.caption)
+                .appFont(.caption)
                 .foregroundStyle(.secondary)
             if model.hasStaleLoadedRuntime {
                 Text("Reload required")
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.secondary)
             }
         }

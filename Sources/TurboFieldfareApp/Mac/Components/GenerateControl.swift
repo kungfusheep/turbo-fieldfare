@@ -19,7 +19,7 @@ struct GenerateControl: View {
             model.run()
         } label: {
             Label("Generate", systemImage: "arrow.up")
-                .font(.callout.weight(.semibold))
+                .appFont(.callout) { $0.weight(.semibold) }
                 .padding(.horizontal, 24)
                 .frame(minWidth: 124, minHeight: controlHeight)
                 .contentShape(Capsule())
@@ -42,21 +42,21 @@ struct GenerateControl: View {
             HStack(spacing: 10) {
                 if model.isCancellationPending {
                     Text("Stopping")
-                        .font(.callout.weight(.medium))
+                        .appFont(.callout) { $0.weight(.medium) }
                 } else if model.phase == .prefill {
                     Text(model.presentation.label)
-                        .font(.callout.weight(.medium))
+                        .appFont(.callout) { $0.weight(.medium) }
                         .monospacedDigit()
                         .contentTransition(.numericText())
                 } else {
                     Text("\(MetricFormat.rate(model.liveTokensPerSecond)) tok/s")
-                        .font(.callout.weight(.semibold))
+                        .appFont(.callout) { $0.weight(.semibold) }
                         .monospacedDigit()
                         .contentTransition(.numericText())
                 }
                 Label("Stop generation", systemImage: "stop.fill")
                     .labelStyle(.iconOnly)
-                    .font(.callout)
+                    .appFont(.callout)
                     .frame(width: 28, height: 28)
             }
             .padding(.leading, 18)

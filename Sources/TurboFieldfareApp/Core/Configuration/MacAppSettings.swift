@@ -13,9 +13,10 @@ struct MacAppSettings: Codable, Equatable, Sendable {
     var topPEnabled: Bool = true
     var topP: Double = 0.95
     var prefillEnabled: Bool = true
-    var newlineShortcut: AppNewlineShortcut = .return
+    var newlineShortcut: AppNewlineShortcut = .shiftReturn
     var showPromptExamples: Bool = true
-    var sentPromptBehavior: AppSentPromptBehavior = .keep
+    var sentPromptBehavior: AppSentPromptBehavior = .clear
+    var textSize: AppTextSize = .maximum
 
     private enum CodingKeys: String, CodingKey {
         case version
@@ -30,6 +31,7 @@ struct MacAppSettings: Codable, Equatable, Sendable {
         case newlineShortcut
         case showPromptExamples
         case sentPromptBehavior
+        case textSize
     }
 
     init(version: Int = currentVersion,
@@ -41,9 +43,10 @@ struct MacAppSettings: Codable, Equatable, Sendable {
          topPEnabled: Bool = true,
          topP: Double = 0.95,
          prefillEnabled: Bool = true,
-         newlineShortcut: AppNewlineShortcut = .return,
+         newlineShortcut: AppNewlineShortcut = .shiftReturn,
          showPromptExamples: Bool = true,
-         sentPromptBehavior: AppSentPromptBehavior = .keep) {
+         sentPromptBehavior: AppSentPromptBehavior = .clear,
+         textSize: AppTextSize = .maximum) {
         self.version = version
         self.contextTokens = contextTokens
         self.expertCacheSlots = expertCacheSlots
@@ -56,6 +59,7 @@ struct MacAppSettings: Codable, Equatable, Sendable {
         self.newlineShortcut = newlineShortcut
         self.showPromptExamples = showPromptExamples
         self.sentPromptBehavior = sentPromptBehavior
+        self.textSize = textSize
     }
 
     init(from decoder: Decoder) throws {
@@ -71,13 +75,16 @@ struct MacAppSettings: Codable, Equatable, Sendable {
         prefillEnabled = try container.decode(Bool.self, forKey: .prefillEnabled)
         newlineShortcut = try container.decodeIfPresent(
             AppNewlineShortcut.self,
-            forKey: .newlineShortcut) ?? .return
+            forKey: .newlineShortcut) ?? .shiftReturn
         showPromptExamples = try container.decodeIfPresent(
             Bool.self,
             forKey: .showPromptExamples) ?? true
         sentPromptBehavior = try container.decodeIfPresent(
             AppSentPromptBehavior.self,
-            forKey: .sentPromptBehavior) ?? .keep
+            forKey: .sentPromptBehavior) ?? .clear
+        textSize = try container.decodeIfPresent(
+            AppTextSize.self,
+            forKey: .textSize) ?? .maximum
     }
 
     func isValid() -> Bool {

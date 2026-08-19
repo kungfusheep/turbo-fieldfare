@@ -1,5 +1,6 @@
 import TurboFieldfareAppCore
 import SwiftUI
+import TurboFieldfareMacPresentation
 
 struct ModelActionBanner: View {
     @Bindable var model: AppModel
@@ -12,7 +13,7 @@ struct ModelActionBanner: View {
                     .foregroundStyle(iconColor(for: action))
                     .accessibilityHidden(true)
                 Text(message(for: action))
-                    .font(.callout)
+                    .appFont(.callout)
                     .lineLimit(2)
                 Spacer(minLength: 8)
                 Button(buttonTitle(for: action)) {

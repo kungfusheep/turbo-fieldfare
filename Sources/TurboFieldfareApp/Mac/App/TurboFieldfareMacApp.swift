@@ -73,6 +73,11 @@ struct TurboFieldfareMacApp: App {
                         Text(behavior.settingsLabel).tag(behavior)
                     }
                 }
+                Picker("Text Size", selection: textSizeBinding) {
+                    ForEach(AppTextSize.allCases) { size in
+                        Text(size.settingsLabel).tag(size)
+                    }
+                }
             }
         }
     }
@@ -90,6 +95,14 @@ struct TurboFieldfareMacApp: App {
             model.showPromptExamples
         } set: { show in
             model.setShowPromptExamples(show)
+        }
+    }
+
+    private var textSizeBinding: Binding<AppTextSize> {
+        Binding {
+            model.textSize
+        } set: { size in
+            model.setTextSize(size)
         }
     }
 

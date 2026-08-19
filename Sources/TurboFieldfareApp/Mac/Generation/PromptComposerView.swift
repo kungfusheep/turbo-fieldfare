@@ -27,7 +27,7 @@ struct PromptComposerView: View {
     private var editor: some View {
         TextEditor(text: $model.promptText)
             .accessibilityLabel("Prompt")
-            .font(.body)
+            .appFont(.body)
             .scrollContentBackground(.hidden)
             .focused($promptFocused)
             .onKeyPress(.return, phases: [.down, .repeat]) { keyPress in
@@ -52,7 +52,7 @@ struct PromptComposerView: View {
                     // Matches the NSTextView text origin: 5pt line fragment
                     // padding, no vertical inset.
                     Text("Prompt")
-                        .font(.body)
+                        .appFont(.body)
                         .foregroundStyle(.tertiary)
                         .padding(.leading, 5)
                         .allowsHitTesting(false)
@@ -99,7 +99,7 @@ struct PromptComposerView: View {
     private var promptGuide: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Prompting this model")
-                .font(.headline)
+                .appFont(.headline)
 
             tipSection("Ask for a clear task",
                        "Say what you want the model to create, explain, plan, or transform. Put the essential context in the same prompt.")
@@ -112,7 +112,7 @@ struct PromptComposerView: View {
             tipSection("Try a focused revision",
                        "If the answer drifts, shorten the task and make the missing requirement explicit. The default temperature is 0.20 for steadier responses.")
         }
-        .font(.callout)
+        .appFont(.callout)
         .frame(width: 390, alignment: .leading)
         .padding(18)
     }

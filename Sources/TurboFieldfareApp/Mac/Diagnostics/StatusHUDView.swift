@@ -81,7 +81,7 @@ private struct PhaseLabel: View {
                     .contentTransition(.opacity)
             }
         }
-        .font(.caption.weight(.medium))
+        .appFont(.caption) { $0.weight(.medium) }
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Model status")

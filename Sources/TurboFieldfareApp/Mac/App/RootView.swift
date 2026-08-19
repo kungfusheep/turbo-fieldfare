@@ -14,7 +14,9 @@ struct RootView: View {
             Divider()
 
             InspectorView(model: model)
-                .frame(width: 320)
+                // Grows with Text Size; at a fixed width the labels wrap
+                // mid-word once the text is scaled up.
+                .frame(width: 320 * model.textSize.scale)
                 .frame(maxHeight: .infinity)
                 .background(Color(nsColor: .windowBackgroundColor))
         }
@@ -30,6 +32,10 @@ struct RootView: View {
                 endPoint: .bottom)
         }
         .tint(TurboFieldfareMacTheme.accentColor)
+        .environment(\.appTextScale, model.textSize.scale)
+        // Default font for text the app does not style itself, including
+        // Form section headers and LabeledContent labels.
+        .environment(\.font, AppFontStyle.body.font(scale: model.textSize.scale))
         .animation(.smooth(duration: 0.3), value: model.requiresModelInstallation)
         .animation(.smooth(duration: 0.25), value: model.error)
         .animation(.smooth(duration: 0.2), value: model.presentation.conversationAction)

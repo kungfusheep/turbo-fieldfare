@@ -1,5 +1,6 @@
 import TurboFieldfareAppCore
 import SwiftUI
+import TurboFieldfareMacPresentation
 
 struct RunnerDiagnosticsSection: View {
     let diagnostics: AppDiagnostics?
@@ -54,7 +55,7 @@ struct RunnerDiagnosticsSection: View {
                 }
             } else {
                 Text("No runs yet")
-                    .font(.caption)
+                    .appFont(.caption)
                     .foregroundStyle(.tertiary)
             }
         }
@@ -90,7 +91,7 @@ struct RunnerDiagnosticsSection: View {
 
     private func groupLabel(_ title: String) -> some View {
         Text(title)
-            .font(.caption)
+            .appFont(.caption)
             .textCase(.uppercase)
             .foregroundStyle(.tertiary)
             .accessibilityHeading(.h3)
@@ -145,7 +146,7 @@ private struct DiagnosticRow: View {
     var body: some View {
         LabeledContent {
             Text(value)
-                .font(.caption)
+                .appFont(.caption)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
@@ -160,7 +161,7 @@ private struct DiagnosticRow: View {
                         isShowingHelp.toggle()
                     } label: {
                         Image(systemName: "info.circle")
-                            .font(.caption2)
+                            .appFont(.caption2)
                             .foregroundStyle(.tertiary)
                             .frame(width: 16, height: 16)
                             .contentShape(Rectangle())
@@ -169,7 +170,7 @@ private struct DiagnosticRow: View {
                     .help(help)
                     .popover(isPresented: $isShowingHelp, arrowEdge: .trailing) {
                         Text(help)
-                            .font(.callout)
+                            .appFont(.callout)
                             .frame(width: 280, alignment: .leading)
                             .padding()
                     }

@@ -55,7 +55,7 @@ import Testing
         #expect(settings == MacAppSettings())
     }
 
-    @Test func legacySettingsDefaultToReturnWithoutLosingValues() throws {
+    @Test func legacySettingsAdoptCurrentDefaultsWithoutLosingValues() throws {
         let data = Data("""
         {
           "version": 1,
@@ -80,9 +80,10 @@ import Testing
         #expect(!settings.topPEnabled)
         #expect(settings.topP == 0.8)
         #expect(!settings.prefillEnabled)
-        #expect(settings.newlineShortcut == .return)
+        #expect(settings.newlineShortcut == .shiftReturn)
         #expect(settings.showPromptExamples)
-        #expect(settings.sentPromptBehavior == .keep)
+        #expect(settings.sentPromptBehavior == .clear)
+        #expect(settings.textSize == .maximum)
     }
 
     @Test(arguments: AppNewlineShortcut.allCases)
@@ -119,6 +120,34 @@ import Testing
             from: JSONEncoder().encode(initial))
 
         #expect(decoded == initial)
+    }
+
+    @Test(arguments: AppTextSize.allCases)
+    func textSizeRoundTrips(_ size: AppTextSize) throws {
+        let initial = MacAppSettings(textSize: size)
+        let decoded = try JSONDecoder().decode(
+            MacAppSettings.self,
+            from: JSONEncoder().encode(initial))
+
+        #expect(decoded == initial)
+        #expect(decoded.textSize.scale == Double(size.rawValue) / 100.0)
+    }
+
+    @MainActor
+    @Test func textSizePersistsImmediately() throws {
+        let root = try makeTemporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modelDirectory = root.appendingPathComponent("gemma4.gturbo", isDirectory: true)
+        let model = AppModel(
+            modelDirectory: modelDirectory,
+            settingsPersistenceEnabled: true)
+
+        model.setTextSize(.large)
+
+        let saved = MacAppSettingsFileStore.loadOrCreate(
+            forModelDirectory: modelDirectory)
+        #expect(saved.textSize == .large)
+        #expect(model.textSize.scale == 1.5)
     }
 
     @Test func invalidNewlineShortcutIsReplacedWithDefaults() throws {

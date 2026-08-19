@@ -5,6 +5,31 @@ import Testing
 
 @MainActor
 @Suite struct ResponseMarkdownRendererTests {
+    /// Point size of the first character, which is body text for this source.
+    private func bodyPointSize(_ renderer: ResponseMarkdownRenderer) -> CGFloat {
+        let rendered = renderer.render("plain body text").attributedString
+        let font = rendered.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        return font?.pointSize ?? 0
+    }
+
+    @Test func textSizeScalesRenderedFonts() throws {
+        let standard = bodyPointSize(ResponseMarkdownRenderer())
+        let scaled = bodyPointSize(ResponseMarkdownRenderer(scale: 1.5))
+
+        #expect(standard > 0)
+        #expect(abs(scaled - standard * 1.5) < 0.001)
+    }
+
+    @Test func headingsStayLargerThanBodyWhenScaled() throws {
+        let rendered = ResponseMarkdownRenderer(scale: 1.5)
+            .render("# Heading\n\nbody\n").attributedString
+        let headingFont = rendered.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        let bodyIndex = (rendered.string as NSString).range(of: "body").location
+        let bodyFont = rendered.attribute(.font, at: bodyIndex, effectiveRange: nil) as? NSFont
+
+        #expect((headingFont?.pointSize ?? 0) > (bodyFont?.pointSize ?? 0))
+    }
+
     @Test func rendersSupportedMarkdownWithNativeAttributes() throws {
         let source = """
         # Heading

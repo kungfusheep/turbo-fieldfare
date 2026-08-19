@@ -1,5 +1,6 @@
 import TurboFieldfareAppCore
 import SwiftUI
+import TurboFieldfareMacPresentation
 
 struct ModelStatusBadge: View {
     let model: AppModel
@@ -8,7 +9,7 @@ struct ModelStatusBadge: View {
         HStack(spacing: 6) {
             statusDot
             Text("Gemma 4 26B")
-                .font(.callout.weight(.semibold))
+                .appFont(.callout) { $0.weight(.semibold) }
                 .lineLimit(1)
                 .help(model.installDescriptor.repoID)
                 .accessibilityLabel("Model")

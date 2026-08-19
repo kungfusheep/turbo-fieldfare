@@ -35,7 +35,15 @@ public struct ResponseMarkdownRenderer {
         let kind: BlockKind
     }
 
-    public init() {}
+    /// Multiplier applied to font sizes and paragraph metrics, so response text
+    /// tracks the app's Text Size setting.
+    public let scale: Double
+
+    public init(scale: Double = 1.0) {
+        self.scale = scale
+    }
+
+    private func scaled(_ value: CGFloat) -> CGFloat { value * CGFloat(scale) }
 
     public func render(_ source: String) -> Result {
         guard !source.isEmpty else {
@@ -231,7 +239,7 @@ public struct ResponseMarkdownRenderer {
 
     private func baseAttributes() -> [NSAttributedString.Key: Any] {
         [
-            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
+            .font: NSFont.systemFont(ofSize: scaled(NSFont.systemFontSize)),
             .foregroundColor: NSColor.labelColor,
             .paragraphStyle: paragraphStyle(for: .paragraph),
         ]
@@ -243,7 +251,7 @@ public struct ResponseMarkdownRenderer {
     ) -> NSFont {
         if block == .code || inlineIntent?.contains(.code) == true {
             return NSFont.monospacedSystemFont(
-                ofSize: NSFont.systemFontSize - 0.5,
+                ofSize: scaled(NSFont.systemFontSize - 0.5),
                 weight: .regular)
         }
 
@@ -251,10 +259,10 @@ public struct ResponseMarkdownRenderer {
         let baseWeight: NSFont.Weight
         switch block {
         case .heading(let level):
-            size = max(NSFont.systemFontSize + 1, 22 - CGFloat(level - 1) * 2)
+            size = scaled(max(NSFont.systemFontSize + 1, 22 - CGFloat(level - 1) * 2))
             baseWeight = .semibold
         default:
-            size = NSFont.systemFontSize
+            size = scaled(NSFont.systemFontSize)
             baseWeight = .regular
         }
 
@@ -272,35 +280,35 @@ public struct ResponseMarkdownRenderer {
 
     private func paragraphStyle(for block: BlockKind) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
-        style.lineSpacing = 3
-        style.paragraphSpacing = 6
+        style.lineSpacing = scaled(3)
+        style.paragraphSpacing = scaled(6)
 
         switch block {
         case .heading:
-            style.paragraphSpacingBefore = 8
-            style.paragraphSpacing = 4
+            style.paragraphSpacingBefore = scaled(8)
+            style.paragraphSpacing = scaled(4)
         case .code:
-            style.firstLineHeadIndent = 10
-            style.headIndent = 10
-            style.tailIndent = -10
-            style.paragraphSpacingBefore = 6
-            style.paragraphSpacing = 6
-            style.lineSpacing = 2
+            style.firstLineHeadIndent = scaled(10)
+            style.headIndent = scaled(10)
+            style.tailIndent = scaled(-10)
+            style.paragraphSpacingBefore = scaled(6)
+            style.paragraphSpacing = scaled(6)
+            style.lineSpacing = scaled(2)
         case .quote:
-            style.firstLineHeadIndent = 4
-            style.headIndent = 20
-            style.tailIndent = -8
-            style.tabStops = [NSTextTab(textAlignment: .left, location: 16)]
+            style.firstLineHeadIndent = scaled(4)
+            style.headIndent = scaled(20)
+            style.tailIndent = scaled(-8)
+            style.tabStops = [NSTextTab(textAlignment: .left, location: scaled(16))]
         case .unorderedList(let indent), .orderedList(_, let indent):
-            let base = CGFloat(22 + indent * 18)
-            style.firstLineHeadIndent = CGFloat(indent * 18)
+            let base = scaled(CGFloat(22 + indent * 18))
+            style.firstLineHeadIndent = scaled(CGFloat(indent * 18))
             style.headIndent = base
             style.tabStops = [NSTextTab(textAlignment: .left, location: base)]
-            style.paragraphSpacing = 2
+            style.paragraphSpacing = scaled(2)
         case .thematicBreak:
             style.alignment = .center
-            style.paragraphSpacingBefore = 8
-            style.paragraphSpacing = 8
+            style.paragraphSpacingBefore = scaled(8)
+            style.paragraphSpacing = scaled(8)
         case .paragraph:
             break
         }
